@@ -4031,7 +4031,7 @@
           <header>
             <h1><span className="leaf-icon">🌿</span><span className="title-text">B-one</span></h1>
             <div className="header-right">
-              <span className="version">Ver 4.57</span>
+              <span className="version">Ver 4.58</span>
               <button className="logout-btn menu-btn" onClick={() => setShowMenu(true)} aria-label="メニュー">☰</button>
             </div>
           </header>
@@ -5599,6 +5599,7 @@
               let shimeiCnt = 0;
               let pointCnt = 0;
               let ganseiCnt = 0;
+              let seibetsuCnt = 0;
               if (d) {
                 d.entries.forEach(e => {
                   counts[e.name] = (counts[e.name] || 0) + 1;
@@ -5606,24 +5607,27 @@
                   if (e.shimei) shimeiCnt += 1;
                   if (e.point20) pointCnt += 1;
                   if (e.ganseihirou) ganseiCnt += 1;
+                  if (e.seibetsu) seibetsuCnt += 1;
                 });
                 // 上の「月間売上」と同じ計算（割引を引く前の金額＝P）に合わせる。
                 // d.total は割引後（J）なので、そのまま使うと合計が食い違う。
                 amount = d.subtotal + d.extraTotal;
               }
-              return { day, date, counts, extUnits, shimeiCnt, pointCnt, ganseiCnt, amount };
+              return { day, date, counts, extUnits, shimeiCnt, pointCnt, ganseiCnt, seibetsuCnt, amount };
             });
             // 眼精疲労（タイ・バリ専用オプション）は、その月に1件以上あるときだけ列を出す
             const showGansei = rows.some(r => r.ganseiCnt > 0);
+            // 男女希望も同じく、その月に1件以上あるときだけ列を出す
+            const showSeibetsu = rows.some(r => r.seibetsuCnt > 0);
             // 見出しの高さは、その月に出てくる一番長い見出しがちょうど収まる分だけにする
-            const headerLabels = courseNames.map(shortCourseName).concat(['延長'], showGansei ? ['眼精疲労'] : [], ['指名', 'ポイント']);
+            const headerLabels = courseNames.map(shortCourseName).concat(['延長'], showGansei ? ['眼精疲労'] : [], ['指名'], showSeibetsu ? ['男女希望'] : [], ['ポイント']);
             const maxHeadChars = headerLabels.reduce((m, l) => Math.max(m, l.length), 1);
             const headHeight = maxHeadChars * 13;
             // 列幅は固定。table-layout: fixed は表全体の幅が決まっていないと効かず、
             // 件数が2桁（10件以上）になった列だけ広がってしまうので、
             // 列数から表の幅を計算して table に直接指定する。
             const CM_DAY_W = 40, CM_COL_W = 52, CM_TOTAL_W = 80;
-            const cmColCount = courseNames.length + 3 + (showGansei ? 1 : 0); // コース＋延長・（眼精疲労）・指名・ポイント
+            const cmColCount = courseNames.length + 3 + (showGansei ? 1 : 0) + (showSeibetsu ? 1 : 0); // コース＋延長・（眼精疲労）・指名・（男女希望）・ポイント
             const cmTableWidth = CM_DAY_W + CM_COL_W * cmColCount + CM_TOTAL_W;
             // 指定した行の合計（小計・合計の両方で使う）
             const sumRows = (rs) => {
@@ -5635,6 +5639,7 @@
                 shimeiCnt: rs.reduce((s, r) => s + r.shimeiCnt, 0),
                 pointCnt: rs.reduce((s, r) => s + r.pointCnt, 0),
                 ganseiCnt: rs.reduce((s, r) => s + r.ganseiCnt, 0),
+                seibetsuCnt: rs.reduce((s, r) => s + r.seibetsuCnt, 0),
                 amount: rs.reduce((s, r) => s + r.amount, 0),
               };
             };
@@ -5681,6 +5686,7 @@
                         <th className="cm-course cm-vert">{verticalLabel('延長')}</th>
                         {showGansei && <th className="cm-course cm-vert">{verticalLabel('眼精疲労')}</th>}
                         <th className="cm-course cm-vert">{verticalLabel('指名')}</th>
+                        {showSeibetsu && <th className="cm-course cm-vert">{verticalLabel('男女希望')}</th>}
                         <th className="cm-course cm-vert">{verticalLabel('ポイント')}</th>
                         <th className="cm-total">合計</th>
                       </tr>
@@ -5697,6 +5703,7 @@
                                 <td>{r.extUnits || ''}</td>
                                 {showGansei && <td>{r.ganseiCnt || ''}</td>}
                                 <td>{r.shimeiCnt || ''}</td>
+                                {showSeibetsu && <td>{r.seibetsuCnt || ''}</td>}
                                 <td>{r.pointCnt || ''}</td>
                                 <td className="cm-total">{r.amount ? r.amount.toLocaleString() : ''}</td>
                               </tr>
@@ -5707,6 +5714,7 @@
                               <td>{sub.extUnits || ''}</td>
                                 {showGansei && <td>{sub.ganseiCnt || ''}</td>}
                               <td>{sub.shimeiCnt || ''}</td>
+                                {showSeibetsu && <td>{sub.seibetsuCnt || ''}</td>}
                               <td>{sub.pointCnt || ''}</td>
                               <td className="cm-total">{sub.amount ? sub.amount.toLocaleString() : ''}</td>
                             </tr>
@@ -5719,6 +5727,7 @@
                         <td>{grand.extUnits || ''}</td>
                                 {showGansei && <td>{grand.ganseiCnt || ''}</td>}
                         <td>{grand.shimeiCnt || ''}</td>
+                                {showSeibetsu && <td>{grand.seibetsuCnt || ''}</td>}
                         <td>{grand.pointCnt || ''}</td>
                         <td className="cm-total">{grand.amount ? grand.amount.toLocaleString() : ''}</td>
                       </tr>
