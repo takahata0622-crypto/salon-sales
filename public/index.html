@@ -2706,8 +2706,11 @@
   // これより前の伝票は従来どおり割引で計算する（過去の月の集計・提出表の金額が後から変わらないように）。
   const DISCOUNT_END_FROM = '2026-12-01';
   const isHaifuDate = (dateStr) => !!dateStr && dateStr >= DISCOUNT_END_FROM;
-  // 「割引」ボタンの表示名（12月以降は「配布」）
-  const discountLabelFor = (dateStr) => isHaifuDate(dateStr) ? '配布' : '割引';
+  // 「配布」（割引券を配布した）伝票かどうか。12月以降の新しいオプション（haifu）で数える。
+  // 切り替え前後に12月の伝票で「割引」を押していた分（discount）も配布として扱う。
+  const isHaifuEntry = (e, dateStr) => isHaifuDate(dateStr) && (!!e.haifu || !!e.discount);
+  // 提出表の区分（定価／割引・配布）を決めるフラグ。12月以降は配布、それより前は割引
+  const tierDiscountFlag = (e, dateStr) => isHaifuDate(dateStr) ? isHaifuEntry(e, dateStr) : !!e.discount;
   // 割引率を「20%OFF」のような表示用ラベルにする
   const tierLabelOf = (rate) => `${Math.round(rate * 100)}%OFF`;
 
@@ -2717,7 +2720,7 @@
   // データ入力画面で保存したときに、その時点のコース・オプションを控えとして記録する項目。
   // この控えの有無が「お客様データを保存済みか」の目印になる（伝票の「保存済」表示に使う）。
   // コースやオプションの変更はその場で自動保存されるので、控えとの差分は見ていない。
-  const ENTRY_OPTION_FIELDS = ['name', 'price', 'lodging', 'discount', 'extMin', 'extTaiMin', 'extBariMin', 'shimei', 'seibetsu', 'ganseihirou', 'point20'];
+  const ENTRY_OPTION_FIELDS = ['name', 'price', 'lodging', 'discount', 'haifu', 'extMin', 'extTaiMin', 'extBariMin', 'shimei', 'seibetsu', 'ganseihirou', 'point20'];
   const entryOptionSnapshot = (e) => {
     const snap = {};
     ENTRY_OPTION_FIELDS.forEach(k => { snap[k] = e[k] ?? null; });
@@ -4147,7 +4150,7 @@
           <header>
             <h1><span className="leaf-icon">🌿</span><span className="title-text">B-one</span></h1>
             <div className="header-right">
-              <span className="version">Ver 4.62</span>
+              <span className="version">Ver 4.63</span>
               <button className="logout-btn menu-btn" onClick={() => setShowMenu(true)} aria-label="メニュー">☰</button>
             </div>
           </header>
@@ -4836,7 +4839,7 @@
         // 親ドキュメントを作成（集計で日付が拾えるように）
         await dayRef().set({ date: today }, { merge: true });
         const ref = await dayRef().collection('entries')
-          .add({ name, price: Number(price), ticketValue: Number(ticketValue) || 0, lodging: false, discount: false, extMin: 0, shimei: false, seibetsu: false, ganseihirou: false, point20: false, customerName: '', customerId: '', customerIsNew: null, gender: '', condition: '', todayCondition: '', createdAt: firebase.firestore.FieldValue.serverTimestamp() });
+          .add({ name, price: Number(price), ticketValue: Number(ticketValue) || 0, lodging: false, discount: false, haifu: false, extMin: 0, shimei: false, seibetsu: false, ganseihirou: false, point20: false, customerName: '', customerId: '', customerIsNew: null, gender: '', condition: '', todayCondition: '', createdAt: firebase.firestore.FieldValue.serverTimestamp() });
         markNew(ref.id);
         showAddedToast(name);
       } catch (err) {
@@ -4907,6 +4910,7 @@
           option,
           lodging: !!e.lodging,
           discount: !!e.discount,
+          haifu: isHaifuEntry(e, viewDate),
           designation: !!e.shimei,
           preference: !!e.seibetsu,
           treatment: e.memo || '', // 今日タブの「今回の施術」欄をそのままカルテの施術内容に反映
@@ -4940,6 +4944,14 @@
     const toggleEntryDiscount = (e) => {
       if (!confirmEditIfSubmitted()) return;
       const patch = { discount: !e.discount };
+      writeEntry(e.id, patch);
+      syncEntryToKarte({ ...e, ...patch });
+    };
+    // 配布（12月以降のオプション）。外すときは、以前「割引」で付けた分もまとめて外す
+    const toggleEntryHaifu = (e) => {
+      if (!confirmEditIfSubmitted()) return;
+      const on = isHaifuEntry(e, viewDate);
+      const patch = on ? { haifu: false, discount: false } : { haifu: true };
       writeEntry(e.id, patch);
       syncEntryToKarte({ ...e, ...patch });
     };
@@ -5337,7 +5349,9 @@
                     コースによって有無が変わる延長・眼精疲労は後ろにまとめる。 */}
                 <div className="entry-toggle-grid with-divider">
                   <button className={`toggle-btn sm ${e.lodging ? 'active' : ''}`} onClick={() => toggleEntryLodging(e)}>宿泊</button>
-                  <button className={`toggle-btn sm ${e.discount ? 'active' : ''}`} onClick={() => toggleEntryDiscount(e)}>{discountLabelFor(viewDate)}</button>
+                  {isHaifuDate(viewDate)
+                    ? <button className={`toggle-btn sm ${isHaifuEntry(e, viewDate) ? 'active' : ''}`} onClick={() => toggleEntryHaifu(e)}>配布</button>
+                    : <button className={`toggle-btn sm ${e.discount ? 'active' : ''}`} onClick={() => toggleEntryDiscount(e)}>割引</button>}
                   <button className={`toggle-btn sm ${e.shimei ? 'active' : ''}`} onClick={() => toggleEntryShimei(e)}>指名料</button>
                   <button className={`toggle-btn sm ${e.seibetsu ? 'active' : ''}`} onClick={() => toggleEntrySeibetsu(e)}>男女希望</button>
                   <button className={`toggle-btn sm ${e.point20 ? 'active' : ''}`} onClick={() => toggleEntryPoint20(e)}>ポイント20分</button>
@@ -6208,6 +6222,7 @@
             option: Array.isArray(r.option) ? r.option : (r.option ? [r.option] : []),
             lodging: !!r.lodging,
             discount: !!r.discount,
+            haifu: !!r.haifu,
             designation: !!r.designation,
             preference: !!r.preference,
             condition: r.condition || '',
@@ -6526,7 +6541,7 @@
                               <span className="karte-record-menu">
                                 {r.menu}
                                 {r.lodging ? '（宿泊）' : ''}
-                                {r.discount ? `（${discountLabelFor(String(r.date).replace(/[/.]/g, '-'))}）` : ''}
+                                {(r.haifu || (r.discount && isHaifuDate(String(r.date)))) ? '（配布）' : (r.discount ? '（割引）' : '')}
                                 {r.designation ? '（指名）' : ''}
                                 {r.preference ? '（男女希望）' : ''}
                               </span>
@@ -6787,7 +6802,7 @@
     const SUBMIT_TIERS = submitTiersFor(monthFirstDay);
     // 伝票の宿泊・割引（配布）の組み合わせから、その月の区分を引く
     const tierKeyOf = (e) => {
-      const t = SUBMIT_TIERS.find(x => x.lodging === !!e.lodging && x.discount === !!e.discount) || SUBMIT_TIERS[0];
+      const t = SUBMIT_TIERS.find(x => x.lodging === !!e.lodging && x.discount === tierDiscountFlag(e, entryDate(e))) || SUBMIT_TIERS[0];
       return `${t.type}|${t.tier}`;
     };
     // その伝票の日付（YYYY-MM-DD）。宿泊割引の率の判定に使う
@@ -6933,7 +6948,7 @@
                 if (!gMenuNames.has(e.name)) return;
                 const m = extMinsByKey(e)[ex.key] || 0;
                 if (m === 0) return;
-                if (!!e.lodging === t.lodging && !!e.discount === t.discount) cnt += m / 10;
+                if (!!e.lodging === t.lodging && tierDiscountFlag(e, entryDate(e)) === t.discount) cnt += m / 10;
               });
               return { menu: ex.label, tier: tierLabel, count: cnt, amount: 0 };
             })
@@ -7005,7 +7020,7 @@
     });
     const slipTotals = {
       count: slipRows.length,
-      discount: slipRows.filter(r => r.e.discount).length,
+      discount: slipRows.filter(r => isHaifuEntry(r.e, entryDate(r.e))).length,
       shimei: slipRows.filter(r => r.e.shimei).length,
       seibetsu: slipRows.filter(r => r.e.seibetsu).length,
       gansei: slipRows.filter(r => r.e.ganseihirou).length,
@@ -7068,7 +7083,7 @@
                   <td className="slip-no">{i + 1}</td>
                   <td className="slip-menu">{r.e.name}</td>
                   <td>{slipCheck(r.e.lodging)}</td>
-                  <td>{slipCheck(r.e.discount)}</td>
+                  <td>{slipCheck(isHaifuEntry(r.e, entryDate(r.e)))}</td>
                   <td>{slipCheck(r.e.shimei)}</td>
                   <td>{slipCheck(r.e.seibetsu)}</td>
                   {slipShowGansei && <td>{slipCheck(r.e.ganseihirou)}</td>}
