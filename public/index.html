@@ -1947,7 +1947,7 @@
     .slip-scroll { padding: 0; }
     .slip-sheet { min-width: 340px; font-size: 13px; color: var(--ink); }
     .slip-name {
-      background: #243653;
+      background: var(--accent);
       color: white;
       font-size: 18px;
       font-weight: 700;
@@ -1969,7 +1969,7 @@
       text-overflow: ellipsis;
     }
     .slip-summary th {
-      background: rgba(36, 54, 83, 0.08);
+      background: var(--accent-light);
       color: var(--muted);
       font-size: 10px;
       font-weight: 700;
@@ -1985,7 +1985,7 @@
     .slip-summary td.slip-summary-amount { font-size: 18px; }
     .slip-table { margin-top: 10px; }
     .slip-table thead th {
-      background: #3D5578;
+      background: var(--accent);
       color: white;
       font-size: 11px;
       font-weight: 700;
@@ -1998,23 +1998,23 @@
     .slip-table th.slip-menu, .slip-table td.slip-menu { width: 34%; }
     .slip-table th.slip-amount, .slip-table td.slip-amount { width: 64px; }
     .slip-table th.slip-ext-h, .slip-table td.slip-ext { width: 46px; }
-    .slip-table td.slip-no { background: rgba(36, 54, 83, 0.06); color: var(--muted); font-size: 11px; }
+    .slip-table td.slip-no { background: var(--accent-light); color: var(--muted); font-size: 11px; }
     .slip-table td.slip-menu { text-align: left; padding-left: 8px; white-space: normal; word-break: break-all; }
     .slip-table td.slip-amount { text-align: right; padding-right: 8px; }
-    .slip-table tbody tr:nth-child(even) td { background: rgba(36, 54, 83, 0.03); }
+    .slip-table tbody tr:nth-child(even) td { background: var(--bg); }
     .slip-table tbody td { height: 30px; }
-    .slip-table td.slip-ext { color: #9A6420; font-weight: 700; }
-    .slip-check { color: #3F7D4E; font-weight: 700; }
+    .slip-table td.slip-ext { color: var(--accent); font-weight: 700; }
+    .slip-check { color: var(--success); font-weight: 700; }
     .slip-total-row { display: flex; justify-content: flex-end; margin: 10px 0 12px; }
     .slip-total-label {
-      background: #3D5578;
+      background: var(--accent);
       color: white;
       font-weight: 700;
       padding: 8px 18px;
       font-size: 13px;
     }
     .slip-total-value {
-      background: rgba(36, 54, 83, 0.08);
+      background: var(--accent-light);
       border: 1px solid var(--border);
       color: var(--ink);
       font-size: 20px;
@@ -4141,7 +4141,7 @@
           <header>
             <h1><span className="leaf-icon">🌿</span><span className="title-text">B-one</span></h1>
             <div className="header-right">
-              <span className="version">Ver 4.60</span>
+              <span className="version">Ver 4.61</span>
               <button className="logout-btn menu-btn" onClick={() => setShowMenu(true)} aria-label="メニュー">☰</button>
             </div>
           </header>
