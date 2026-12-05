@@ -2702,6 +2702,12 @@
   const lodgingRateFor = (dateStr) => (dateStr && dateStr < LODGING_RATE_FROM)
     ? PRICING.discountRate.lodgingBefore
     : PRICING.discountRate.lodging;
+  // 2026年12月から割引（20%OFF）は廃止。「割引」ボタンは割引券を配布した人数を数える「配布」になり、値引きはしない。
+  // これより前の伝票は従来どおり割引で計算する（過去の月の集計・提出表の金額が後から変わらないように）。
+  const DISCOUNT_END_FROM = '2026-12-01';
+  const isHaifuDate = (dateStr) => !!dateStr && dateStr >= DISCOUNT_END_FROM;
+  // 「割引」ボタンの表示名（12月以降は「配布」）
+  const discountLabelFor = (dateStr) => isHaifuDate(dateStr) ? '配布' : '割引';
   // 割引率を「20%OFF」のような表示用ラベルにする
   const tierLabelOf = (rate) => `${Math.round(rate * 100)}%OFF`;
 
@@ -2785,7 +2791,7 @@
     const extMins = extMinsByKey(e);
     const ext = Object.keys(extMins).reduce((s, k) => s + (extMins[k] / 10) * unitByExtKey(k), 0);
     const gross = e.price + ext;
-    const rate = e.discount ? (e.lodging ? lodgingRateFor(dateStr) : PRICING.discountRate.dayuse) : 0;
+    const rate = (e.discount && !isHaifuDate(dateStr)) ? (e.lodging ? lodgingRateFor(dateStr) : PRICING.discountRate.dayuse) : 0;
     const discount = Math.round(gross * rate);
     const extra = (e.shimei ? PRICING.fees.shimei : 0) + (e.seibetsu ? PRICING.fees.seibetsu : 0)
       + (e.ganseihirou ? PRICING.fees.ganseihirou : 0) + (e.point20 ? PRICING.fees.point20 : 0);
@@ -3005,7 +3011,7 @@
     }
     // 割引（日帰り／宿泊とも現在20%）の付け忘れ。本来は割引済みの金額をレジで受け取っているのに
     // アプリには定価のまま入力してしまうと、割引額ぶんだけアプリ側が多く見えるズレになる。
-    const discountRate = PRICING.discountRate.dayuse;
+    const discountRate = isHaifuDate(todayStr()) ? 0 : PRICING.discountRate.dayuse;
     courses.forEach(c => {
       const discountAmount = Math.round(c.price * discountRate);
       if (discountAmount > 0) {
@@ -4141,7 +4147,7 @@
           <header>
             <h1><span className="leaf-icon">🌿</span><span className="title-text">B-one</span></h1>
             <div className="header-right">
-              <span className="version">Ver 4.61</span>
+              <span className="version">Ver 4.62</span>
               <button className="logout-btn menu-btn" onClick={() => setShowMenu(true)} aria-label="メニュー">☰</button>
             </div>
           </header>
@@ -5331,7 +5337,7 @@
                     コースによって有無が変わる延長・眼精疲労は後ろにまとめる。 */}
                 <div className="entry-toggle-grid with-divider">
                   <button className={`toggle-btn sm ${e.lodging ? 'active' : ''}`} onClick={() => toggleEntryLodging(e)}>宿泊</button>
-                  <button className={`toggle-btn sm ${e.discount ? 'active' : ''}`} onClick={() => toggleEntryDiscount(e)}>割引</button>
+                  <button className={`toggle-btn sm ${e.discount ? 'active' : ''}`} onClick={() => toggleEntryDiscount(e)}>{discountLabelFor(viewDate)}</button>
                   <button className={`toggle-btn sm ${e.shimei ? 'active' : ''}`} onClick={() => toggleEntryShimei(e)}>指名料</button>
                   <button className={`toggle-btn sm ${e.seibetsu ? 'active' : ''}`} onClick={() => toggleEntrySeibetsu(e)}>男女希望</button>
                   <button className={`toggle-btn sm ${e.point20 ? 'active' : ''}`} onClick={() => toggleEntryPoint20(e)}>ポイント20分</button>
@@ -6520,7 +6526,7 @@
                               <span className="karte-record-menu">
                                 {r.menu}
                                 {r.lodging ? '（宿泊）' : ''}
-                                {r.discount ? '（割引）' : ''}
+                                {r.discount ? `（${discountLabelFor(String(r.date).replace(/[/.]/g, '-'))}）` : ''}
                                 {r.designation ? '（指名）' : ''}
                                 {r.preference ? '（男女希望）' : ''}
                               </span>
@@ -6578,6 +6584,15 @@
   // 提出用シートの並び：コース × 区分（日帰り定価／日帰り20%OFF／宿泊定価／宿泊◯%OFF）
   // 宿泊の割引率は2026年9月から10%→20%に変わるため、表示中の月に合わせて組み立てる
   const submitTiersFor = (dateStr) => {
+    // 12月以降は値引きなし。割引の区分は「配布」（単価は定価のまま）として残す
+    if (isHaifuDate(dateStr)) {
+      return [
+        { type: '日帰り', tier: '定価', lodging: false, discount: false, rate: 0 },
+        { type: '日帰り', tier: '配布', lodging: false, discount: true,  rate: 0 },
+        { type: '宿泊',   tier: '定価', lodging: true,  discount: false, rate: 0 },
+        { type: '宿泊',   tier: '配布', lodging: true,  discount: true,  rate: 0 },
+      ];
+    }
     const lodgingRate = lodgingRateFor(dateStr);
     return [
       { type: '日帰り', tier: '定価', lodging: false, discount: false, rate: 0 },
@@ -6770,10 +6785,11 @@
     // 表示中の月の1日で判定して、その月の区分（ティア）を決める
     const monthFirstDay = `${year}-${String(month).padStart(2, '0')}-01`;
     const SUBMIT_TIERS = submitTiersFor(monthFirstDay);
-    const lodgingTier = tierLabelOf(lodgingRateFor(monthFirstDay));
-    const tierKeyOf = (e) => e.lodging
-      ? (e.discount ? `宿泊|${lodgingTier}` : '宿泊|定価')
-      : (e.discount ? `日帰り|${tierLabelOf(PRICING.discountRate.dayuse)}` : '日帰り|定価');
+    // 伝票の宿泊・割引（配布）の組み合わせから、その月の区分を引く
+    const tierKeyOf = (e) => {
+      const t = SUBMIT_TIERS.find(x => x.lodging === !!e.lodging && x.discount === !!e.discount) || SUBMIT_TIERS[0];
+      return `${t.type}|${t.tier}`;
+    };
     // その伝票の日付（YYYY-MM-DD）。宿泊割引の率の判定に使う
     const entryDate = (e) => `${year}-${String(month).padStart(2, '0')}-${String(e._day).padStart(2, '0')}`;
 
@@ -6917,7 +6933,7 @@
                 if (!gMenuNames.has(e.name)) return;
                 const m = extMinsByKey(e)[ex.key] || 0;
                 if (m === 0) return;
-                if (e.lodging === t.lodging && e.discount === t.discount) cnt += m / 10;
+                if (!!e.lodging === t.lodging && !!e.discount === t.discount) cnt += m / 10;
               });
               return { menu: ex.label, tier: tierLabel, count: cnt, amount: 0 };
             })
