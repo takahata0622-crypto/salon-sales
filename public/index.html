@@ -1929,6 +1929,100 @@
     }
 
     /* 提出タブ */
+    /* ハンバーガーメニューの「提出の表示形式」切り替え */
+    .submit-view-switch { display: flex; gap: 6px; }
+    .submit-view-btn {
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--ink);
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .submit-view-btn.active { background: var(--accent); border-color: var(--accent); color: white; }
+
+    /* 提出タブ：伝票形式（お客さま1人につき1行） */
+    .slip-scroll { padding: 0; }
+    .slip-sheet { min-width: 340px; font-size: 13px; color: var(--ink); }
+    .slip-name {
+      background: #243653;
+      color: white;
+      font-size: 18px;
+      font-weight: 700;
+      padding: 8px 14px;
+      letter-spacing: 0.05em;
+    }
+    .slip-summary, .slip-table {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+    }
+    .slip-summary th, .slip-summary td,
+    .slip-table th, .slip-table td {
+      border: 1px solid var(--border);
+      text-align: center;
+      padding: 6px 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .slip-summary th {
+      background: rgba(36, 54, 83, 0.08);
+      color: var(--muted);
+      font-size: 10px;
+      font-weight: 700;
+      white-space: normal;
+    }
+    .slip-summary td {
+      font-size: 20px;
+      font-weight: 800;
+      color: var(--ink);
+      padding: 6px 2px;
+    }
+    .slip-summary th:last-child, .slip-summary td:last-child { width: 27%; }
+    .slip-summary td.slip-summary-amount { font-size: 18px; }
+    .slip-table { margin-top: 10px; }
+    .slip-table thead th {
+      background: #3D5578;
+      color: white;
+      font-size: 11px;
+      font-weight: 700;
+      white-space: normal;
+      position: sticky;
+      top: 0;
+      z-index: 1;
+    }
+    .slip-table th.slip-no, .slip-table td.slip-no { width: 26px; }
+    .slip-table th.slip-menu, .slip-table td.slip-menu { width: 34%; }
+    .slip-table th.slip-amount, .slip-table td.slip-amount { width: 64px; }
+    .slip-table th.slip-ext-h, .slip-table td.slip-ext { width: 46px; }
+    .slip-table td.slip-no { background: rgba(36, 54, 83, 0.06); color: var(--muted); font-size: 11px; }
+    .slip-table td.slip-menu { text-align: left; padding-left: 8px; white-space: normal; word-break: break-all; }
+    .slip-table td.slip-amount { text-align: right; padding-right: 8px; }
+    .slip-table tbody tr:nth-child(even) td { background: rgba(36, 54, 83, 0.03); }
+    .slip-table tbody td { height: 30px; }
+    .slip-table td.slip-ext { color: #9A6420; font-weight: 700; font-size: 11px; text-overflow: clip; }
+    .slip-check { color: #3F7D4E; font-weight: 700; }
+    .slip-total-row { display: flex; justify-content: flex-end; margin: 10px 0 12px; }
+    .slip-total-label {
+      background: #3D5578;
+      color: white;
+      font-weight: 700;
+      padding: 8px 18px;
+      font-size: 13px;
+    }
+    .slip-total-value {
+      background: rgba(36, 54, 83, 0.08);
+      border: 1px solid var(--border);
+      color: var(--ink);
+      font-size: 20px;
+      font-weight: 800;
+      padding: 4px 12px;
+      min-width: 100px;
+      text-align: right;
+    }
     .submit-scroll {
       background: var(--card);
       border: 1px solid var(--border);
@@ -2793,6 +2887,12 @@
     { id: 'remainingDailyAvg', label: '残り1日平均' },
   ];
   const STAT_ITEMS_STORAGE_KEY = 'boneVisibleStats';
+  // 提出タブの表示形式（'table' = 今までの集計表／'slip' = 伝票形式）。端末ごとに保存する
+  const SUBMIT_VIEW_STORAGE_KEY = 'boneSubmitView';
+  const SUBMIT_VIEW_MODES = [
+    { id: 'table', name: '集計表' },
+    { id: 'slip',  name: '伝票' },
+  ];
 
   // ボディケア初売りチケット：給料計算でのみ1枚あたり加算する金額（歩合対象）
   const TICKET_SALARY = 5000;
@@ -3923,6 +4023,16 @@
     const [accentThemeId, setAccentThemeId] = useState(() => localStorage.getItem(ACCENT_THEME_STORAGE_KEY) || 'brown');
     const [subColorId, setSubColorId] = useState(() => localStorage.getItem(SUB_COLOR_STORAGE_KEY) || 'green');
     const [darkMode, setDarkMode] = useState(() => localStorage.getItem(DARK_MODE_STORAGE_KEY) === '1');
+    const [submitView, setSubmitView] = useState(() => {
+      try {
+        const saved = localStorage.getItem(SUBMIT_VIEW_STORAGE_KEY);
+        return SUBMIT_VIEW_MODES.some(m => m.id === saved) ? saved : 'table';
+      } catch (err) { return 'table'; }
+    });
+    const chooseSubmitView = (id) => {
+      setSubmitView(id);
+      try { localStorage.setItem(SUBMIT_VIEW_STORAGE_KEY, id); } catch (err) { /* 保存できなくても表示は切り替える */ }
+    };
     const [visibleStatIds, setVisibleStatIds] = useState(() => {
       try {
         const saved = JSON.parse(localStorage.getItem(STAT_ITEMS_STORAGE_KEY) || 'null');
@@ -4031,7 +4141,7 @@
           <header>
             <h1><span className="leaf-icon">🌿</span><span className="title-text">B-one</span></h1>
             <div className="header-right">
-              <span className="version">Ver 4.58</span>
+              <span className="version">Ver 4.59</span>
               <button className="logout-btn menu-btn" onClick={() => setShowMenu(true)} aria-label="メニュー">☰</button>
             </div>
           </header>
@@ -4059,7 +4169,7 @@
         <div className="main">
           {tab === 'today' && <TodayTab uid={uid} userName={user.displayName || ''} dept={dept} setDept={handleSetDept} viewDate={viewDate} setViewDate={setViewDate} />}
           {tab === 'history' && <HistoryTab uid={uid} visibleStatIds={visibleStatIds} />}
-          {tab === 'submit' && <SubmitTab uid={uid} userName={user.displayName || ''} dept={dept} setDept={handleSetDept} viewDate={viewDate} setViewDate={setViewDate} />}
+          {tab === 'submit' && <SubmitTab uid={uid} userName={user.displayName || ''} dept={dept} setDept={handleSetDept} viewDate={viewDate} setViewDate={setViewDate} viewMode={submitView} />}
           {tab === 'karte' && <KarteTab uid={uid} openKanaBulk={openKanaBulk} onKanaBulkHandled={() => setOpenKanaBulk(false)} />}
           {tab === 'confirm' && <ConfirmTab uid={uid} />}
         </div>
@@ -4119,6 +4229,18 @@
                         title={t.name}
                         onClick={() => chooseSubColor(t.id)}
                       />
+                    ))}
+                  </div>
+                </div>
+                <div className="menu-item menu-color-item">
+                  <span>提出の表示形式</span>
+                  <div className="submit-view-switch">
+                    {SUBMIT_VIEW_MODES.map(m => (
+                      <button
+                        key={m.id}
+                        className={`submit-view-btn ${submitView === m.id ? 'active' : ''}`}
+                        onClick={() => { chooseSubmitView(m.id); setShowMenu(false); setTab('submit'); }}
+                      >{m.name}</button>
                     ))}
                   </div>
                 </div>
@@ -6491,7 +6613,7 @@
 
   // 提出タブの月データキャッシュ（即表示用。表示後に必ず最新を取り直して上書きする）
   const submitCache = {};
-  function SubmitTab({ uid, userName, dept, setDept, viewDate, setViewDate }) {
+  function SubmitTab({ uid, userName, dept, setDept, viewDate, setViewDate, viewMode = 'table' }) {
     const now = toJST();
     const [year, setYear] = useState(now.getUTCFullYear());
     const [month, setMonth] = useState(now.getUTCMonth() + 1);
@@ -6855,6 +6977,105 @@
       }
     };
 
+    // ===== 伝票形式（お客さま1人につき1行）=====
+    // 選んだ日・選んだ部門の伝票を入力順に並べる。金額は伝票の金額（割引後＋指名・男女希望など）
+    const entryTime = (e) => (e.createdAt && typeof e.createdAt.toMillis === 'function') ? e.createdAt.toMillis() : 0;
+    const slipEntries = entries
+      .filter(e => e._day === selectedDay && deptMenuNames.has(e.name))
+      .sort((a, b) => entryTime(a) - entryTime(b));
+    const slipRows = slipEntries.map(e => {
+      const c = calcEntry(e, entryDate(e));
+      return { e, extUnits: extMinTotal(e) / 10, amount: c.net };
+    });
+    const slipTotals = {
+      count: slipRows.length,
+      discount: slipRows.filter(r => r.e.discount).length,
+      shimei: slipRows.filter(r => r.e.shimei).length,
+      seibetsu: slipRows.filter(r => r.e.seibetsu).length,
+      gansei: slipRows.filter(r => r.e.ganseihirou).length,
+      ext: slipRows.reduce((s, r) => s + r.extUnits, 0),
+      amount: slipRows.reduce((s, r) => s + r.amount, 0),
+    };
+    // 眼精疲労はタイ・バリ部門のときだけ列を出す
+    const slipShowGansei = isTaiBariDept;
+    // 行が少ない日も表の形がくずれないよう、最低10行（空行）を並べる
+    const SLIP_MIN_ROWS = 10;
+    const slipBlankCount = Math.max(0, SLIP_MIN_ROWS - slipRows.length);
+    const slipCheck = (on) => on ? <span className="slip-check">✓</span> : '';
+    const slipColCount = slipShowGansei ? 9 : 8;
+
+    const renderSlipView = () => (
+      <div className="submit-scroll slip-scroll">
+        <div className="slip-sheet">
+          <div className="slip-name">{userName || '（名前未設定）'}</div>
+          <table className="slip-summary">
+            <thead>
+              <tr>
+                <th>本日の件数</th>
+                <th>配布</th>
+                <th>指名</th>
+                <th>男女希望</th>
+                {slipShowGansei && <th>眼精疲労</th>}
+                <th>延長</th>
+                <th>売上（税込）</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>{slipTotals.count}</td>
+                <td>{slipTotals.discount}</td>
+                <td>{slipTotals.shimei}</td>
+                <td>{slipTotals.seibetsu}</td>
+                {slipShowGansei && <td>{slipTotals.gansei}</td>}
+                <td>{slipTotals.ext}</td>
+                <td className="slip-summary-amount">{slipTotals.amount.toLocaleString()}</td>
+              </tr>
+            </tbody>
+          </table>
+          <table className="slip-table">
+            <thead>
+              <tr>
+                <th className="slip-no">No</th>
+                <th className="slip-menu">メニュー</th>
+                <th>宿泊</th>
+                <th>配布</th>
+                <th>指名</th>
+                <th>男女希望</th>
+                {slipShowGansei && <th>眼精疲労</th>}
+                <th className="slip-ext-h">延長</th>
+                <th className="slip-amount">金額</th>
+              </tr>
+            </thead>
+            <tbody>
+              {slipRows.map((r, i) => (
+                <tr key={i}>
+                  <td className="slip-no">{i + 1}</td>
+                  <td className="slip-menu">{r.e.name}</td>
+                  <td>{slipCheck(r.e.lodging)}</td>
+                  <td>{slipCheck(r.e.discount)}</td>
+                  <td>{slipCheck(r.e.shimei)}</td>
+                  <td>{slipCheck(r.e.seibetsu)}</td>
+                  {slipShowGansei && <td>{slipCheck(r.e.ganseihirou)}</td>}
+                  <td className="slip-ext">{r.extUnits ? `延長${r.extUnits}` : ''}</td>
+                  <td className="slip-amount">{r.amount.toLocaleString()}</td>
+                </tr>
+              ))}
+              {Array.from({ length: slipBlankCount }, (_, i) => (
+                <tr key={'blank-' + i}>
+                  <td className="slip-no">{slipRows.length + i + 1}</td>
+                  {Array.from({ length: slipColCount - 1 }, (_, j) => <td key={j} className={j === 0 ? 'slip-menu' : ''}></td>)}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <div className="slip-total-row">
+            <span className="slip-total-label">合計</span>
+            <span className="slip-total-value">{slipTotals.amount.toLocaleString()}</span>
+          </div>
+        </div>
+      </div>
+    );
+
     return (
       <>
         {sending && (
@@ -6882,7 +7103,7 @@
 
         {loading
           ? <div className="loading">読み込み中...</div>
-          : (
+          : viewMode === 'slip' ? renderSlipView() : (
             <div className="submit-scroll">
               <table className="submit-table">
                 <thead>
