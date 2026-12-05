@@ -2003,7 +2003,7 @@
     .slip-table td.slip-amount { text-align: right; padding-right: 8px; }
     .slip-table tbody tr:nth-child(even) td { background: rgba(36, 54, 83, 0.03); }
     .slip-table tbody td { height: 30px; }
-    .slip-table td.slip-ext { color: #9A6420; font-weight: 700; font-size: 11px; text-overflow: clip; }
+    .slip-table td.slip-ext { color: #9A6420; font-weight: 700; }
     .slip-check { color: #3F7D4E; font-weight: 700; }
     .slip-total-row { display: flex; justify-content: flex-end; margin: 10px 0 12px; }
     .slip-total-label {
@@ -4141,7 +4141,7 @@
           <header>
             <h1><span className="leaf-icon">🌿</span><span className="title-text">B-one</span></h1>
             <div className="header-right">
-              <span className="version">Ver 4.59</span>
+              <span className="version">Ver 4.60</span>
               <button className="logout-btn menu-btn" onClick={() => setShowMenu(true)} aria-label="メニュー">☰</button>
             </div>
           </header>
@@ -7056,7 +7056,7 @@
                   <td>{slipCheck(r.e.shimei)}</td>
                   <td>{slipCheck(r.e.seibetsu)}</td>
                   {slipShowGansei && <td>{slipCheck(r.e.ganseihirou)}</td>}
-                  <td className="slip-ext">{r.extUnits ? `延長${r.extUnits}` : ''}</td>
+                  <td className="slip-ext">{r.extUnits || ''}</td>
                   <td className="slip-amount">{r.amount.toLocaleString()}</td>
                 </tr>
               ))}
